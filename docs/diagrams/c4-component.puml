@@ -1,0 +1,39 @@
+@startuml c4-component
+!include <C4/C4_Component>
+
+title rmu-api-media - Components
+
+System_Ext(frontends, "RMU Engine frontends", "Shell and micro frontends.")
+System_Ext(strategic_api, "rmu-api-strategic", "Campaigns, factions, characters and their items.")
+System_Ext(assets, "rmu-mfe-assets", "Static assets of the frontends, with the manifest of the base images.")
+System_Ext(keycloak, "Keycloak", "Identity provider of the rmu realm.")
+System_Ext(object_store, "Object store", "S3 or an S3-compatible store.")
+
+System_Boundary(media, "rmu-api-media") {
+  Component(rest_api, "REST controllers", "NestJS, multer", "Expose the operations of the OpenAPI contract, receive the multipart forms and validate requests.")
+  Component(security, "Authentication", "Passport JWT", "Validates access tokens.")
+  Component(handlers, "Command and query handlers", "NestJS CQRS", "Run the use cases of images and stats.")
+  Component(guard, "Image guard", "TypeScript", "Decides who uploads, changes and deletes an image.")
+  Component(domain, "Domain model", "TypeScript", "User images, base images and the scope of an image.")
+  Component(repository, "Image repository", "Mongoose", "Loads and saves the metadata of the user images with a version check.")
+  Component(storage, "Image storage", "sharp, AWS SDK", "Processes an upload and writes and deletes its object.")
+  Component(catalog, "Base image catalog", "fetch", "Reads the manifest of the base images and keeps it in memory.")
+  ContainerDb(database, "Media database", "MongoDB", "Stores the metadata of the user images.")
+}
+
+Rel(frontends, rest_api, "List, upload, change and delete images", "REST/HTTPS")
+Rel(strategic_api, rest_api, "Deletes the images of a deleted campaign", "REST/HTTP")
+Rel(rest_api, security, "Authenticates through")
+Rel(security, keycloak, "Reads the signing keys", "HTTP")
+Rel(rest_api, handlers, "Dispatches commands and queries to")
+Rel(handlers, guard, "Checks permissions with")
+Rel(handlers, domain, "Creates and changes")
+Rel(handlers, repository, "Loads and saves through")
+Rel(handlers, storage, "Stores and deletes files through")
+Rel(handlers, catalog, "Reads the base images through")
+Rel(repository, database, "Reads and writes", "MongoDB wire protocol")
+Rel(storage, object_store, "Puts and deletes objects", "S3 API")
+Rel(catalog, assets, "Reads the manifest", "HTTP")
+
+SHOW_LEGEND()
+@enduml

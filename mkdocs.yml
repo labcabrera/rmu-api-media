@@ -1,0 +1,18 @@
+site_name: RMU Media API
+site_description: Internal documentation of the rmu-api-media project.
+docs_dir: docs
+
+nav:
+  - Home: index.md
+  - Architecture:
+      - Architecture: architecture/architecture.md
+      - Configuration: architecture/configuration.md
+      - Persistence: architecture/persistence.md
+  - Security: architecture/security.md
+  - Observability: architecture/observability.md
+  - Quality and delivery:
+      - Testing: development/testing.md
+      - Deployment: deployment/deployment.md
+
+plugins:
+  - techdocs-core

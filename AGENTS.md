@@ -6,6 +6,10 @@ This file provides guidance to AI coding agents working with code in this reposi
 
 NestJS 12 / TypeScript REST API for media (images) in RMU Online (Rolemaster Unified fan platform, see https://github.com/labcabrera/rmu-platform). Images are stored in S3 and their metadata in MongoDB. Default port 3011; Swagger UI at `/api-docs`, raw OpenAPI JSON at `/api-spec`.
 
+The OpenAPI contract is committed at `docs/apis/provided/rmu-api-media-v1.yaml` (OpenAPI 3.1, built by `src/bootstrap/openapi.ts`, also served by the Swagger UI). After changing a controller or a DTO run `pnpm openapi:export` and commit it: CI fails when it is out of date (`pnpm openapi:check`), and `pnpm openapi:lint` runs Spectral with `.spectral.yaml` (only `problem-json-on-errors` and `permitted-response-status-codes` for the 413 are left as they are). Every operation has an `operationId`, a summary, a description and one tag declared in `TAGS` of `openapi.ts`; every DTO has `@ApiSchema({ description })` and a description per property. Uploads are `multipart/form-data` (`@ApiConsumes` + `@ApiBody` with the form DTO, whose `file` is `type: 'string', format: 'binary'`). A creation answers 201 with a relative `Location` through `@ApiCreated` (`shared/interfaces/http/created-location.ts`). Health and info are `@ApiExcludeController()`: operational, outside the contract. Published texts (contract, `docs/`, README) carry no spec numbers or other internal references.
+
+`docs/` (index, architecture, configuration, persistence, security, observability, testing, deployment, C4 diagrams as `.puml` + `.svg`) is the project documentation, built as a docs site from `mkdocs.yml`. Keep it in step with the code; render the diagrams again after changing a `.puml`.
+
 It follows the platform and conventions of `rmu-api-core` (workspace spec 020): Node 24 (`nvm use`), pnpm 10 through corepack (`packageManager`), native ESM, SWC build, Vitest. Core's README (*Project layout*, *HTTP contract*, *API template*) is the reference.
 
 ## Commands
@@ -28,6 +32,7 @@ make create-image        # build the image labcabrera/rmu-api-media:latest (IMAG
 make push-image IMAGE_TAG=<version>   # multi-platform build with buildx, pushed to Docker Hub
 make compose-up          # build the image and run it on the docker network `rmu-network` using .env.docker (compose.yaml)
 make compose-down | compose-logs | compose-ps
+make contract-export | contract-check | contract-lint   # pnpm openapi:export | openapi:check | openapi:lint
 make release-create      # semantic-release based release (see below)
 ```
 

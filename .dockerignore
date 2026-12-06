@@ -32,7 +32,10 @@ k8s/
 # Not needed to build the image
 test/
 scripts/
-diagrams/
+docs/
+mkdocs.yml
+compose.yaml
+.spectral.yaml
 coverage/
 .husky/
 .github/
