@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString } from 'class-validator';
 import { UploadImageCommand } from '../../../application/cqrs/commands/upload-image.command.js';
 import { IMAGE_CATEGORIES } from '../../../domain/entities/image-category.js';
@@ -7,11 +7,17 @@ import type { ImageCategory } from '../../../domain/entities/image-category.js';
 import type { UploadedImageFile } from './uploaded-image-file.js';
 import { IMAGE_VISIBILITIES, SUPPORTED_IMAGE_VISIBILITIES, type ImageVisibility } from '../../../domain/entities/image-visibility.js';
 
+@ApiSchema({ description: 'The multipart form of an upload: the image file and its fields, each as a text part.' })
 export class UploadImageDto {
-  @ApiProperty({ type: 'string', format: 'binary', description: 'Image file' })
+  @ApiProperty({ type: 'string', format: 'binary', description: 'The image file: PNG, JPEG or WebP, up to the upload limit' })
   file: unknown;
 
-  @ApiProperty({ type: String, description: 'Image category', enum: IMAGE_CATEGORIES, example: 'generic' })
+  @ApiProperty({
+    type: String,
+    description: 'Category of the image, which is also the folder it is stored under',
+    enum: IMAGE_CATEGORIES,
+    example: 'generic',
+  })
   @IsString()
   @IsIn(IMAGE_CATEGORIES)
   category: ImageCategory;
@@ -21,7 +27,10 @@ export class UploadImageDto {
   @IsOptional()
   altText?: string;
 
-  @ApiPropertyOptional({ description: 'JSON object with extra metadata', example: '{"source":"manual"}' })
+  @ApiPropertyOptional({
+    description: 'Extra data, as the text of a JSON object; its values are stored as text',
+    example: '{"source":"manual"}',
+  })
   @IsString()
   @IsOptional()
   metadata?: string;
@@ -30,7 +39,7 @@ export class UploadImageDto {
     type: String,
     enum: IMAGE_VISIBILITIES,
     default: 'public',
-    description: 'Who sees the image. Only `public` is accepted for now: `friends` and `private` are reserved (spec 057)',
+    description: 'Who sees the image. Only `public` is accepted for now: `friends` and `private` are reserved',
   })
   @IsIn(SUPPORTED_IMAGE_VISIBILITIES, { message: 'visibility must be public: friends and private are not supported yet' })
   @IsOptional()
@@ -39,9 +48,9 @@ export class UploadImageDto {
   @ApiPropertyOptional({
     type: String,
     description:
-      'What the image belongs to, `<kind>:<id>`; only `strategic-game:<uuid>` for now (spec 102). Sent in the multipart form ' +
-      'next to `category` (the chronicle sends `category=chronicle` and `scope=strategic-game:<id>`). Another value is a 400 ' +
-      '`invalid-image-scope`; an empty one is ignored. It cannot be changed later',
+      'What the image belongs to, `<kind>:<id>`; only `strategic-game:<uuid>` for now (the chronicle of a campaign sends ' +
+      '`category=chronicle` and `scope=strategic-game:<id>`). Another value is a 400 `invalid-image-scope`; an empty one ' +
+      'is ignored. It cannot be changed later',
     example: 'strategic-game:0b7c1f9e-0000-4000-8000-000000000000',
   })
   @IsString()

@@ -1,8 +1,9 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiSchema } from '@nestjs/swagger';
 
+@ApiSchema({ description: 'Position of a page in its collection.' })
 export class PaginationDto {
   @ApiProperty({
-    description: 'Current page number',
+    description: 'Current page number, from 0',
     example: 0,
   })
   page: number;

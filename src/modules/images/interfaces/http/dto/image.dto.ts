@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
 import { Image } from '../../../domain/aggregates/image.js';
 import type { ImageView } from '../../../application/image-view.js';
 import { BaseImage } from '../../../domain/entities/base-image.js';
@@ -6,14 +6,15 @@ import { IMAGE_SOURCES, type ImageSource } from '../../../domain/entities/image-
 import { IMAGE_VISIBILITIES, type ImageVisibility } from '../../../domain/entities/image-visibility.js';
 import { PaginationDto } from '../../../../shared/interfaces/http/dto/page.dto.js';
 
+@ApiSchema({ description: 'An image: a base image of the frontend assets, or a user image uploaded to this API.' })
 export class ImageDto {
   @ApiProperty({
-    description: 'Unique image identifier: a uuid for a user image, `base:<path>` for a base image (URL-encode it in a path)',
+    description: 'Identifier of the image: a uuid for a user image, `base:<path>` for a base image (URL-encode it in a path)',
     example: 'base:images/races/generic-elf-01.png',
   })
   id: string;
 
-  @ApiProperty({ type: String, enum: IMAGE_SOURCES, description: 'base: an image of rmu-mfe-assets (read-only); user: an upload' })
+  @ApiProperty({ type: String, enum: IMAGE_SOURCES, description: '`base`: an image of the frontend assets, read-only; `user`: an upload' })
   source: ImageSource;
 
   @ApiProperty({ type: String, enum: IMAGE_VISIBILITIES, description: 'Who sees the image; every image is public for now' })
@@ -21,8 +22,7 @@ export class ImageDto {
 
   @ApiPropertyOptional({
     type: String,
-    description:
-      'What the image belongs to, `strategic-game:<id>` (spec 102): set at upload, filterable with `q=scope==…`. Base images have none',
+    description: 'What the image belongs to, `strategic-game:<id>`: set at upload, filterable with `q=scope==…`. Base images have none',
     example: 'strategic-game:0b7c1f9e-0000-4000-8000-000000000000',
   })
   scope?: string;
@@ -32,42 +32,59 @@ export class ImageDto {
 
   @ApiProperty({
     description:
-      'Relative URL: `images/...` for a base image (resolved against RMU_MFE_ASSETS_URI), `uploads/...` for a user image (against RMU_MFE_MEDIA_URI)',
+      'Relative URL of the file: `images/...` for a base image, resolved against the address of the frontend assets, and `uploads/...` for a user image, resolved against the address the uploads are served from',
     example: 'uploads/avatars/0b7c1f9e-0000-4000-8000-000000000000.png',
   })
   url: string;
 
-  @ApiProperty({ description: 'Stored object key (the path of a base image)' })
+  @ApiProperty({
+    description: 'Key of the stored object, the same as `url` for an upload; the path of a base image',
+    example: 'uploads/avatars/0b7c1f9e-0000-4000-8000-000000000000.png',
+  })
   storageKey: string;
 
-  @ApiProperty({ description: 'Image content type', example: 'image/jpeg' })
+  @ApiProperty({ description: 'Content type of the stored file', example: 'image/png' })
   contentType: string;
 
-  @ApiProperty({ description: 'Image size in bytes' })
+  @ApiProperty({ description: 'Size of the stored file in bytes', example: 482113 })
   sizeBytes: number;
 
-  @ApiPropertyOptional({ description: 'Image width in pixels' })
+  @ApiPropertyOptional({ description: 'Width of the stored image in pixels', example: 1024 })
   width?: number;
 
-  @ApiPropertyOptional({ description: 'Image height in pixels' })
+  @ApiPropertyOptional({ description: 'Height of the stored image in pixels', example: 1024 })
   height?: number;
 
-  @ApiPropertyOptional({ description: 'Original uploaded filename' })
+  @ApiPropertyOptional({ description: 'Name of the uploaded file. Base images have none', example: 'portrait.png' })
   originalFilename?: string;
 
-  @ApiPropertyOptional({ description: 'Alternative text' })
+  @ApiPropertyOptional({ description: 'Alternative text. Base images have none', example: 'Human warrior portrait' })
   altText?: string;
 
-  @ApiPropertyOptional({ description: 'Extra metadata' })
+  @ApiPropertyOptional({
+    description: 'Extra data of the upload, as text values by key. Base images have none',
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    example: { source: 'manual' },
+  })
   metadata?: Record<string, string>;
 
-  @ApiProperty({ description: 'Whether the image has been verified: always true for a base image' })
+  @ApiProperty({ description: 'Whether the image has been verified: true for a base image; an upload starts as false', example: false })
   verified: boolean;
 
-  @ApiProperty({ type: String, nullable: true, description: 'Owner user id; null for a base image' })
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Id of the user that uploaded the image; null for a base image',
+    example: '5f0c7c1e-3b0a-4f43-9d55-6a1c2b3d4e5f',
+  })
   owner: string | null;
 
-  @ApiProperty({ description: 'Version of optimistic concurrency: send it back in the PATCH to detect a concurrent change', example: 0 })
+  @ApiProperty({
+    description:
+      'Version of the image, one more on each change: send it back in the PATCH to detect a concurrent change. 0 for a base image',
+    example: 0,
+  })
   version: number;
 
   static fromView(view: ImageView): ImageDto {
@@ -115,10 +132,11 @@ export class ImageDto {
   }
 }
 
+@ApiSchema({ description: 'A page of images.' })
 export class ImagePageDto {
-  @ApiProperty({ type: [ImageDto], description: 'Images' })
+  @ApiProperty({ type: [ImageDto], description: 'Images of the page: base images first, then user images' })
   content: ImageDto[];
 
-  @ApiProperty({ type: PaginationDto, description: 'Pagination information' })
+  @ApiProperty({ type: PaginationDto, description: 'Position of the page and totals of the search' })
   pagination: PaginationDto;
 }

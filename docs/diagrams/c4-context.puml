@@ -1,0 +1,25 @@
+@startuml c4-context
+!include <C4/C4_Context>
+
+title rmu-api-media - System context
+
+Person(player, "Player or game master", "Uses the RMU Engine web application.")
+System(media, "rmu-api-media", "Images of RMU Engine: the base images of the frontend assets and the images the users upload.")
+System_Ext(frontends, "RMU Engine frontends", "Shell and micro frontends.")
+System_Ext(strategic_api, "rmu-api-strategic", "Campaigns, factions, characters and their items.")
+System_Ext(assets, "rmu-mfe-assets", "Static assets of the frontends, with the manifest of the base images.")
+System_Ext(keycloak, "Keycloak", "Identity provider of the rmu realm.")
+System_Ext(object_store, "Object store", "S3 or an S3-compatible store.")
+System_Ext(mongodb, "MongoDB", "Document database.")
+
+Rel(player, frontends, "Plays with")
+Rel(frontends, media, "List, upload, change and delete images", "REST/HTTPS")
+Rel(frontends, object_store, "Load the uploaded files, served by the gateway", "HTTPS")
+Rel(strategic_api, media, "Deletes the images of a deleted campaign", "REST/HTTP")
+Rel(media, assets, "Reads the manifest of the base images", "HTTP")
+Rel(media, keycloak, "Reads the signing keys", "HTTP")
+Rel(media, object_store, "Stores and deletes the files of the uploads", "S3 API")
+Rel(media, mongodb, "Stores the metadata of the uploads", "MongoDB wire protocol")
+
+SHOW_LEGEND()
+@enduml
