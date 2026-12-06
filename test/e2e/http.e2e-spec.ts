@@ -22,6 +22,8 @@ describe('HTTP setup', () => {
   it('answers CORS only to the listed origins', async () => {
     const allowed = await request(e2e.server).get('/v1/health').set('Origin', 'http://allowed.test');
     expect(allowed.headers['access-control-allow-origin']).toBe('http://allowed.test');
+    // A browser of another origin may read where an upload was created.
+    expect(allowed.headers['access-control-expose-headers']).toBe('Location');
     const other = await request(e2e.server).get('/v1/health').set('Origin', 'http://other.test');
     expect(other.headers['access-control-allow-origin']).toBeUndefined();
   });
@@ -29,8 +31,13 @@ describe('HTTP setup', () => {
   it('limits the requests of a client but never the health check', async () => {
     for (let i = 0; i < 5; i++) expect((await request(e2e.server).get('/v1/health')).status).toBe(200);
     const statuses: number[] = [];
-    for (let i = 0; i < 4; i++) statuses.push((await request(e2e.server).get('/v1/images').set('Authorization', e2e.auth('owner'))).status);
+    let last: request.Response | undefined;
+    for (let i = 0; i < 4; i++) {
+      last = await request(e2e.server).get('/v1/images').set('Authorization', e2e.auth('owner'));
+      statuses.push(last.status);
+    }
     expect(statuses.slice(0, 3)).toEqual([200, 200, 200]);
     expect(statuses[3]).toBe(429);
+    expect(Number(last?.headers['retry-after'])).toBeGreaterThan(0);
   });
 });

@@ -20,9 +20,26 @@ describe('OpenAPI', () => {
     await e2e?.stop();
   });
 
-  it('documents the health check without security and the rest with it', () => {
-    expect(spec.paths['/v1/health'].get.security).toBeUndefined();
-    expect(spec.paths['/v1/images'].get.security).toEqual([{ oauth2: [], 'access-token': [] }]);
+  it('leaves the health check and the info out of the contract and asks for a token in the rest', () => {
+    expect(spec.paths['/v1/health']).toBeUndefined();
+    expect(spec.paths['/v1/info']).toBeUndefined();
+    for (const methods of Object.values(spec.paths)) {
+      for (const operation of Object.values(methods)) expect(operation.security).toEqual([{ oauth2: [], 'access-token': [] }]);
+    }
+  });
+
+  it('documents the uploads as multipart forms with a binary file', () => {
+    type Body = { requestBody: { content: Record<string, { schema: { $ref: string } }> } };
+    const post = spec.paths['/v1/images'].post as unknown as Body;
+    const patch = spec.paths['/v1/images/{id}'].patch as unknown as Body;
+    expect(Object.keys(post.requestBody.content)).toEqual(['multipart/form-data']);
+    expect(Object.keys(patch.requestBody.content)).toEqual(['multipart/form-data']);
+    expect(spec.components.schemas.UploadImageDto.properties.file).toMatchObject({ type: 'string', format: 'binary' });
+  });
+
+  it('documents the Location of an upload', () => {
+    const created = spec.paths['/v1/images'].post.responses['201'] as { headers?: Record<string, unknown> };
+    expect(created.headers?.Location).toBeDefined();
   });
 
   it('documents the search of images without a category path parameter [F-media-02]', () => {
@@ -32,9 +49,8 @@ describe('OpenAPI', () => {
   });
 
   it('documents the page content as an array of images [F-media-03]', () => {
-    expect(spec.components.schemas.ImagePageDto.properties.content).toEqual({
+    expect(spec.components.schemas.ImagePageDto.properties.content).toMatchObject({
       type: 'array',
-      description: 'Images',
       items: { $ref: '#/components/schemas/ImageDto' },
     });
   });

@@ -91,6 +91,17 @@ describe('upload', () => {
     expect(stored?.body.length).toBe(image.sizeBytes);
   });
 
+  it('sends the Location of the new image, relative to the request, where it can be read', async () => {
+    const response = await upload('owner');
+    expect(response.status).toBe(201);
+    const image = response.body as ImageBody;
+    expect(response.headers.location).toBe(`images/${image.id}`);
+    const resolved = new URL(response.headers.location, 'http://localhost/v1/images');
+    const read = await request(e2e.server).get(resolved.pathname).set('Authorization', e2e.auth('other'));
+    expect(read.status).toBe(200);
+    expect((read.body as ImageBody).id).toBe(image.id);
+  });
+
   it('re-encodes anything that is not a PNG as JPEG', async () => {
     const response = await upload('owner', 'items', 'jpeg');
     expect(response.status).toBe(201);
