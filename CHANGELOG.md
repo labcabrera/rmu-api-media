@@ -1,3 +1,16 @@
+# [0.3.0](https://github.com/labcabrera/rmu-api-media/compare/0.2.0...0.3.0) (2026-12-07)
+
+
+### Bug Fixes
+
+* **deps:** update mongoose to 9.13.2 ([36a244f](https://github.com/labcabrera/rmu-api-media/commit/36a244fe0dfb52eb7e84204ed113aad85617ff9a))
+
+
+### Features
+
+* openapi 3.1 contract with descriptions, tags and location ([9a25c61](https://github.com/labcabrera/rmu-api-media/commit/9a25c610e69ef66ad81aa2d8543e2be2feba23f7))
+* opentelemetry traces, metrics and logs pushed over otlp ([4f6b590](https://github.com/labcabrera/rmu-api-media/commit/4f6b590b295df631527fb6646d4f321a1fba6bc6))
+
 # [0.2.0](https://github.com/labcabrera/rmu-api-media/compare/0.1.2...0.2.0) (2026-11-11)
 
 
