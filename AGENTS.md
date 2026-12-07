@@ -6,6 +6,10 @@ This file provides guidance to AI coding agents working with code in this reposi
 
 NestJS 12 / TypeScript REST API for media (images) in RMU Online (Rolemaster Unified fan platform, see https://github.com/labcabrera/rmu-platform). Images are stored in S3 and their metadata in MongoDB. Default port 3011; Swagger UI at `/api-docs`, raw OpenAPI JSON at `/api-spec`.
 
+The OpenAPI contract is committed at `docs/apis/provided/rmu-api-media-v1.yaml` (OpenAPI 3.1, built by `src/bootstrap/openapi.ts`, also served by the Swagger UI). After changing a controller or a DTO run `pnpm openapi:export` and commit it: CI fails when it is out of date (`pnpm openapi:check`), and `pnpm openapi:lint` runs Spectral with `.spectral.yaml` (only `problem-json-on-errors` and `permitted-response-status-codes` for the 413 are left as they are). Every operation has an `operationId`, a summary, a description and one tag declared in `TAGS` of `openapi.ts`; every DTO has `@ApiSchema({ description })` and a description per property. Uploads are `multipart/form-data` (`@ApiConsumes` + `@ApiBody` with the form DTO, whose `file` is `type: 'string', format: 'binary'`). A creation answers 201 with a relative `Location` through `@ApiCreated` (`shared/interfaces/http/created-location.ts`). Health and info are `@ApiExcludeController()`: operational, outside the contract. Published texts (contract, `docs/`, README) carry no spec numbers or other internal references.
+
+`docs/` (index, architecture, configuration, persistence, security, observability, testing, deployment, C4 diagrams as `.puml` + `.svg`) is the project documentation, built as a docs site from `mkdocs.yml`. Keep it in step with the code; render the diagrams again after changing a `.puml`.
+
 It follows the platform and conventions of `rmu-api-core` (workspace spec 020): Node 24 (`nvm use`), pnpm 10 through corepack (`packageManager`), native ESM, SWC build, Vitest. Core's README (*Project layout*, *HTTP contract*, *API template*) is the reference.
 
 ## Commands
@@ -21,9 +25,15 @@ pnpm test:e2e            # test/e2e: AppModule on mongodb-memory-server, local J
 pnpm test:cov            # unit + e2e with the coverage thresholds of vitest.config.ts (what CI runs)
 pnpm exec vitest run <file>          # single test file
 pnpm exec vitest run -t "test name"  # single test by name
+make help                # every target, by section
 make check               # lint, typecheck, unit and e2e
-make docker-run          # build image and run on docker network `rmu-network` using .env.docker
-make create-release      # semantic-release based release (see below)
+make test-unit | test-integration | test-coverage   # pnpm test | test:e2e | test:cov
+make create-image        # build the image labcabrera/rmu-api-media:latest (IMAGE_TAG=<tag>)
+make push-image IMAGE_TAG=<version>   # multi-platform build with buildx, pushed to Docker Hub
+make compose-up          # build the image and run it on the docker network `rmu-network` using .env.docker (compose.yaml)
+make compose-down | compose-logs | compose-ps
+make contract-export | contract-check | contract-lint   # pnpm openapi:export | openapi:check | openapi:lint
+make release-create      # semantic-release based release (see below)
 ```
 
 ## Configuration
@@ -31,7 +41,7 @@ make create-release      # semantic-release based release (see below)
 `ConfigModule` loads `.env` and validates it with the Joi schema in `src/config/env.schema.ts` — the app fails at startup if required vars are missing. Two templates, both expecting the infrastructure started from `rmu-platform`:
 
 - `.env.example` → `.env`: running on the host (`pnpm start:dev`) with `COMPOSE_PROFILES=infrastructure`. Everything is `localhost`.
-- `.env.docker.example` → `.env.docker`: `make docker-run` on the `rmu-network` Docker network. Uses in-network hostnames (`rmu-mongo`, `rmu-keycloak:8080`).
+- `.env.docker.example` → `.env.docker`: `make compose-up` on the `rmu-network` Docker network. Uses in-network hostnames (`rmu-mongo`, `rmu-keycloak:8080`).
 
 In the full Compose stack (`infrastructure,apis`) neither file is used: `rmu-platform/compose/apis.yaml` injects the environment.
 
@@ -76,4 +86,4 @@ Problems found while migrating to the template (spec 020) are in the workspace `
 
 Commit messages must follow Conventional Commits (`feat:`, `fix:`, `chore:`, ...); a husky `commit-msg` hook runs commitlint (`commitlint.config.cjs`) and rejects anything else.
 
-`make create-release` (non-interactive, run from a clean `develop`) merges `develop` into `master` with `--no-ff` and runs semantic-release (`release.config.cjs`). semantic-release works out the version from the commits since the last tag: a breaking change bumps major, `feat` bumps minor, anything else bumps patch. `RELEASE_BUMP=patch|minor|major` forces the bump. It updates `package.json`/`CHANGELOG.md`, commits `chore(release): X.Y.Z`, tags `X.Y.Z` (no `v` prefix) and pushes `master` plus the tag. It does not publish to npm or create a GitHub release. The target then merges `master` back into `develop`, sets the version to `X.Y.(Z+1)-SNAPSHOT` and pushes `develop`. If no release is produced, local `master` is reset to the remote and the target fails.
+`make release-create` (`scripts/create-release.sh`; non-interactive, run from a clean `develop`) merges `develop` into `master` with `--no-ff` and runs semantic-release (`release.config.cjs`). semantic-release works out the version from the commits since the last tag: a breaking change bumps major, `feat` bumps minor, anything else bumps patch. `RELEASE_BUMP=patch|minor|major` forces the bump. It updates `package.json`/`CHANGELOG.md`, commits `chore(release): X.Y.Z`, tags `X.Y.Z` (no `v` prefix) and pushes `master` plus the tag. It does not publish to npm or create a GitHub release. The target then merges `master` back into `develop`, sets the version to `X.Y.(Z+1)-SNAPSHOT` and pushes `develop`. If no release is produced, local `master` is reset to the remote and the target fails.

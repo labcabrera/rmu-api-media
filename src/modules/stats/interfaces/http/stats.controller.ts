@@ -11,13 +11,19 @@ import { MediaStatsDto } from './dto/media-stats.dto.js';
 
 @UseGuards(JwtAuthGuard)
 @Controller('v1/stats')
-@ApiTags('Stats')
 export class StatsController {
   constructor(private readonly queryBus: QueryBus) {}
 
   @Get()
-  @ApiOperation({ operationId: 'getStats', summary: 'Counts for the administration dashboard (administrators only)' })
-  @ApiOkResponse({ type: MediaStatsDto })
+  @ApiTags('Stats')
+  @ApiOperation({
+    operationId: 'getStats',
+    summary: 'Get the counts of the API',
+    description:
+      'Returns how many user images are stored, the bytes they take and how many were uploaded each month, for the ' +
+      'administration. Base images are not counted. Only administrators read it.',
+  })
+  @ApiOkResponse({ type: MediaStatsDto, description: 'The counts' })
   @ApiErrors({ 403: 'Not an administrator' })
   get(@CurrentUser() user: AuthenticatedUser): Promise<MediaStats> {
     return this.queryBus.execute<GetStatsQuery, MediaStats>(new GetStatsQuery(user.roles));

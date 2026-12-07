@@ -1,0 +1,751 @@
+openapi: 3.1.0
+paths:
+  /v1/stats:
+    get:
+      description: Returns how many user images are stored, the bytes they take and how many were uploaded each month, for the administration. Base images are not counted. Only administrators read it.
+      operationId: getStats
+      parameters: []
+      responses:
+        "200":
+          description: The counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaStatsDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "403":
+          description: Not an administrator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Get the counts of the API
+      tags:
+        - Stats
+      security:
+        - oauth2: []
+          access-token: []
+  /v1/images:
+    get:
+      description: "Returns a page of the base images and the user images in one listing: the base images first, sorted by path, then the user images sorted by id. A page may span both and `totalElements` counts both. `q` filters on the fields of an image, for example `q=category==avatars` or `q=source==user;category==avatars`."
+      operationId: findImages
+      parameters:
+        - name: q
+          required: false
+          in: query
+          description: RSQL search expression
+          schema:
+            type: string
+            examples:
+              - category==avatars
+        - name: page
+          required: true
+          in: query
+          description: Page number, from 0
+          schema:
+            minimum: 0
+            default: 0
+            type: number
+            examples:
+              - 0
+        - name: size
+          required: true
+          in: query
+          description: Items per page
+          schema:
+            minimum: 1
+            maximum: 100
+            default: 10
+            type: number
+            examples:
+              - 10
+      responses:
+        "200":
+          description: The page of images that match the search
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImagePageDto"
+        "400":
+          description: Invalid search expression (`invalid-search`), page or size
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Find images
+      tags:
+        - Images
+      security:
+        - oauth2: []
+          access-token: []
+    post:
+      description: Stores the file sent as `multipart/form-data` as a new user image owned by the caller. The image is rotated as its orientation says, scaled down to the maximum width of its category and stored as PNG (a PNG upload) or JPEG (a JPEG or WebP upload). Needs the role `rmu-user` or `rmu-admin`.
+      operationId: uploadImage
+      parameters: []
+      requestBody:
+        required: true
+        description: The form with the image file in the part `file` and its fields as text parts
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UploadImageDto"
+      responses:
+        "201":
+          description: The image as it was stored, with its `url`
+          headers:
+            Location:
+              description: Address of what was created, as a reference relative to the address of the request
+              schema:
+                type: string
+                examples:
+                  - images/7f3c2a9e-5b1d-4c8a-9e2f-1a6b3d4c5e7f
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageDto"
+        "400":
+          description: Invalid form, missing file, a file that is not a PNG, JPEG or WebP image, or an invalid scope (`invalid-image-scope`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "403":
+          description: The user has neither the role `rmu-user` nor `rmu-admin`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "413":
+          description: The file is larger than the upload limit (`payload-too-large`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Upload an image
+      tags:
+        - Images
+      security:
+        - oauth2: []
+          access-token: []
+    delete:
+      description: Deletes the metadata and the stored file of every user image whose scope is the one given, for example the images of a campaign when the campaign is deleted (`scope=strategic-game:<id>`). Only administrators, which includes the service account the other RMU APIs call with.
+      operationId: deleteImagesByScope
+      parameters:
+        - name: scope
+          required: true
+          in: query
+          description: "The scope whose images are deleted: `strategic-game:<uuid>`"
+          schema:
+            type: string
+            examples:
+              - strategic-game:0b7c1f9e-0000-4000-8000-000000000000
+      responses:
+        "200":
+          description: How many images were deleted (0 when the scope has none)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedImagesDto"
+        "400":
+          description: The scope is missing or invalid (`invalid-image-scope`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "403":
+          description: Not an administrator (`forbidden`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Delete the images of a scope
+      tags:
+        - Images
+      security:
+        - oauth2: []
+          access-token: []
+  /v1/images/{id}:
+    get:
+      description: "Returns the metadata of a user image or of a base image. The id of a base image is `base:<path>` and goes URL-encoded in the path: `/v1/images/base%3Aimages%2Fraces%2Fgeneric-elf-01.png`."
+      operationId: getImage
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: "Identifier of the image: the uuid of a user image, or `base:<path>` for a base image, URL-encoded (`base%3Aimages%2Fraces%2Fgeneric-elf-01.png`)"
+          schema:
+            type: string
+            examples:
+              - 0b6c2a4e-6f1d-4e8a-9c3e-2f5d7a1b9c00
+      responses:
+        "200":
+          description: The image
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: Image not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Get an image
+      tags:
+        - Images
+      security:
+        - oauth2: []
+          access-token: []
+    patch:
+      description: Changes the metadata of a user image and, when the form carries a file, replaces its content. Only the fields sent change. Only the owner or an administrator; a base image cannot be changed.
+      operationId: updateImage
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: "Identifier of the image: the uuid of a user image, or `base:<path>` for a base image, URL-encoded (`base%3Aimages%2Fraces%2Fgeneric-elf-01.png`)"
+          schema:
+            type: string
+            examples:
+              - 0b6c2a4e-6f1d-4e8a-9c3e-2f5d7a1b9c00
+      requestBody:
+        required: true
+        description: The form with the fields to change as text parts and, to replace the file, the new one in the part `file`
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UpdateImageDto"
+      responses:
+        "200":
+          description: The image after the change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageDto"
+        "400":
+          description: Invalid form, or a file that is not a PNG, JPEG or WebP image
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "403":
+          description: Neither the owner nor an administrator (`forbidden`), or a base image, which is read-only (`base-image-read-only`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: Image not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "409":
+          description: The image changed since the version sent (`version-conflict`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "413":
+          description: The file is larger than the upload limit (`payload-too-large`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Update an image
+      tags:
+        - Images
+      security:
+        - oauth2: []
+          access-token: []
+    delete:
+      description: Deletes the metadata of a user image and its stored file. Only the owner or an administrator; a base image cannot be deleted.
+      operationId: deleteImage
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: "Identifier of the image: the uuid of a user image, or `base:<path>` for a base image, URL-encoded (`base%3Aimages%2Fraces%2Fgeneric-elf-01.png`)"
+          schema:
+            type: string
+            examples:
+              - 0b6c2a4e-6f1d-4e8a-9c3e-2f5d7a1b9c00
+      responses:
+        "204":
+          description: The image was deleted
+        "401":
+          description: Invalid or missing authentication token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "403":
+          description: Neither the owner nor an administrator (`forbidden`), or a base image, which is read-only (`base-image-read-only`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+        "404":
+          description: Image not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorDto"
+      summary: Delete an image
+      tags:
+        - Images
+      security:
+        - oauth2: []
+          access-token: []
+info:
+  title: RMU Media API
+  description: |-
+    The Media API serves the images of RMU Engine: the portraits, tokens, maps and illustrations the other applications
+    show. RMU Engine is an online assistant for the Rolemaster Unified role-playing game: a fan project, not affiliated
+    with Iron Crown Enterprises.
+
+    ## What it offers
+
+    - **Images**: one listing over two sources. The *base images* are the files published with the frontend assets, read
+      from their manifest: they are read-only and their id is `base:<path>`. The *user images* are uploads: the file
+      goes to an S3-compatible object store and its metadata to the database of this API.
+    - **Uploads**: a `multipart/form-data` request with the file (PNG, JPEG or WebP) and its category. The image is
+      rotated as its orientation says, scaled down to a maximum width and stored as PNG (a PNG upload) or JPEG (any
+      other).
+    - **Scopes**: an upload may say what it belongs to (`strategic-game:<id>`), so the images of a campaign can be
+      listed and deleted together.
+    - **Stats**: counts of the user images for the administration.
+
+    The API returns the metadata of an image and its relative `url`. The file itself is served as a static file,
+    outside this API.
+
+    ## Access
+
+    Every operation needs an access token of the RMU realm of Keycloak. Any signed-in user lists and reads the images. A
+    user with the role `rmu-user` or `rmu-admin` uploads. Only the owner of a user image or an administrator
+    (`rmu-admin`) changes or deletes it, and nobody changes a base image. Deleting by scope and the stats are only for
+    administrators.
+
+    ## Conventions
+
+    - **Search**: the listing takes `q`, an RSQL expression (`==`, `!=`, `<`, `<=`, `>`, `>=`, `=in=`, `=out=`,
+      `=re=` for a case-insensitive contains; `;` is and, `,` is or).
+    - **Paging**: `page` and `size`, up to 100 items.
+    - **Errors**: `{ statusCode, error, code, message, timestamp, path }`. `code` is stable and meant for clients.
+    - **Concurrent changes**: a user image carries a `version`. A `PATCH` may send the one it read, and gets 409
+      `version-conflict` when the image has changed since.
+    - **Request limit**: requests are limited per client address, and answer 429 with `Retry-After` beyond the limit.
+    - **Upload limit**: a file larger than the configured maximum (10 MB by default) answers 413 `payload-too-large`.
+  version: 1.0.0
+  contact:
+    name: RMU Engine (Luis Cabrera)
+    url: https://github.com/labcabrera/rmu-api-media/issues
+  license:
+    name: GPL-3.0
+    url: https://www.gnu.org/licenses/gpl-3.0.html
+  x-api-id: rmu-api-media-v1
+  x-audience: internal
+  x-owner-team: rmu-engine
+  x-lifecycle: beta
+tags:
+  - name: Images
+    description: "Base images and user images: listing, upload, metadata, replacement and deletion."
+  - name: Stats
+    description: Counts for the administration.
+servers:
+  - url: http://localhost/api/media
+    description: Local gateway of rmu-platform
+  - url: http://localhost:3011
+    description: Service started on the host
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      flows:
+        authorizationCode:
+          authorizationUrl: http://localhost/sso/realms/rmu/protocol/openid-connect/auth
+          tokenUrl: http://localhost/sso/realms/rmu/protocol/openid-connect/token
+          scopes:
+            read: Read
+            write: Write
+    access-token:
+      scheme: bearer
+      bearerFormat: JWT
+      type: http
+  schemas:
+    MonthCountDto:
+      type: object
+      properties:
+        month:
+          type: string
+          description: Month, YYYY-MM in UTC
+          example: 2026-10
+        count:
+          type: number
+          description: Documents created that month
+          example: 3
+      description: How many entities were created in a month.
+      required:
+        - month
+        - count
+    ImageStatsDto:
+      type: object
+      properties:
+        total:
+          type: number
+          description: Documents in the collection
+          example: 12
+        byStatus:
+          type: object
+          description: Documents by status
+          additionalProperties:
+            type: number
+        createdByMonth:
+          description: Creations of the last 12 months, oldest first
+          type: array
+          items:
+            $ref: "#/components/schemas/MonthCountDto"
+        sizeBytes:
+          type: number
+          description: Bytes of all the stored user images together
+          example: 1048576
+      description: Counts of the user images, with the bytes they take.
+      required:
+        - total
+        - createdByMonth
+        - sizeBytes
+    MediaStatsDto:
+      type: object
+      properties:
+        images:
+          description: "User images: how many, their bytes and the uploads by month"
+          allOf:
+            - $ref: "#/components/schemas/ImageStatsDto"
+      description: Counts of the API for the administration.
+      required:
+        - images
+    ErrorDto:
+      type: object
+      properties:
+        statusCode:
+          type: number
+          description: HTTP status code
+          example: 404
+        error:
+          type: string
+          description: Error class
+          example: NotFoundError
+        code:
+          type: string
+          description: "Stable error code for clients: not-found, forbidden, validation, bad-request, conflict, version-conflict, payload-too-large, invalid-search, invalid-image-scope, base-image-read-only..."
+          example: not-found
+        message:
+          description: Error message; a list of messages for request validation errors
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: string
+          example: Image 0b6c2a4e-6f1d-4e8a-9c3e-2f5d7a1b9c00 not found
+        timestamp:
+          type: string
+          description: When the error happened, ISO 8601 in UTC
+          example: 2026-01-01T00:00:00.000Z
+        path:
+          type: string
+          description: Request path, without the query string
+          example: /v1/images/0b6c2a4e-6f1d-4e8a-9c3e-2f5d7a1b9c00
+      description: An error of the API.
+      required:
+        - statusCode
+        - error
+        - code
+        - message
+        - timestamp
+        - path
+    ImageDto:
+      type: object
+      properties:
+        id:
+          type: string
+          description: "Identifier of the image: a uuid for a user image, `base:<path>` for a base image (URL-encode it in a path)"
+          example: base:images/races/generic-elf-01.png
+        source:
+          type: string
+          enum:
+            - base
+            - user
+          description: "`base`: an image of the frontend assets, read-only; `user`: an upload"
+        visibility:
+          type: string
+          enum:
+            - public
+            - friends
+            - private
+          description: Who sees the image; every image is public for now
+        scope:
+          type: string
+          description: "What the image belongs to, `strategic-game:<id>`: set at upload, filterable with `q=scope==…`. Base images have none"
+          example: strategic-game:0b7c1f9e-0000-4000-8000-000000000000
+        category:
+          type: string
+          description: Image category (the folder of a base image)
+          example: avatars
+        url:
+          type: string
+          description: "Relative URL of the file: `images/...` for a base image, resolved against the address of the frontend assets, and `uploads/...` for a user image, resolved against the address the uploads are served from"
+          example: uploads/avatars/0b7c1f9e-0000-4000-8000-000000000000.png
+        storageKey:
+          type: string
+          description: Key of the stored object, the same as `url` for an upload; the path of a base image
+          example: uploads/avatars/0b7c1f9e-0000-4000-8000-000000000000.png
+        contentType:
+          type: string
+          description: Content type of the stored file
+          example: image/png
+        sizeBytes:
+          type: number
+          description: Size of the stored file in bytes
+          example: 482113
+        width:
+          type: number
+          description: Width of the stored image in pixels
+          example: 1024
+        height:
+          type: number
+          description: Height of the stored image in pixels
+          example: 1024
+        originalFilename:
+          type: string
+          description: Name of the uploaded file. Base images have none
+          example: portrait.png
+        altText:
+          type: string
+          description: Alternative text. Base images have none
+          example: Human warrior portrait
+        metadata:
+          type: object
+          description: Extra data of the upload, as text values by key. Base images have none
+          additionalProperties:
+            type: string
+          example:
+            source: manual
+        verified:
+          type: boolean
+          description: "Whether the image has been verified: true for a base image; an upload starts as false"
+          example: false
+        owner:
+          type:
+            - string
+            - "null"
+          description: Id of the user that uploaded the image; null for a base image
+          example: 5f0c7c1e-3b0a-4f43-9d55-6a1c2b3d4e5f
+        version:
+          type: number
+          description: "Version of the image, one more on each change: send it back in the PATCH to detect a concurrent change. 0 for a base image"
+          example: 0
+      description: "An image: a base image of the frontend assets, or a user image uploaded to this API."
+      required:
+        - id
+        - source
+        - visibility
+        - category
+        - url
+        - storageKey
+        - contentType
+        - sizeBytes
+        - verified
+        - owner
+        - version
+    PaginationDto:
+      type: object
+      properties:
+        page:
+          type: number
+          description: Current page number, from 0
+          example: 0
+        size:
+          type: number
+          description: Number of items per page
+          example: 10
+        totalElements:
+          type: number
+          description: Total number of elements
+          example: 42
+        totalPages:
+          type: number
+          description: Total number of pages
+          example: 5
+      description: Position of a page in its collection.
+      required:
+        - page
+        - size
+        - totalElements
+        - totalPages
+    ImagePageDto:
+      type: object
+      properties:
+        content:
+          description: "Images of the page: base images first, then user images"
+          type: array
+          items:
+            $ref: "#/components/schemas/ImageDto"
+        pagination:
+          description: Position of the page and totals of the search
+          allOf:
+            - $ref: "#/components/schemas/PaginationDto"
+      description: A page of images.
+      required:
+        - content
+        - pagination
+    UploadImageDto:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+          description: "The image file: PNG, JPEG or WebP, up to the upload limit"
+        category:
+          type: string
+          description: Category of the image, which is also the folder it is stored under
+          enum:
+            - actions
+            - armor
+            - avatars
+            - backgrounds
+            - chronicle
+            - cultures
+            - doc
+            - generic
+            - icons
+            - items
+            - npcs
+            - photos
+            - professions
+            - races
+            - spells
+            - weapons
+            - user-data
+          example: generic
+        altText:
+          type: string
+          description: Alternative text
+          example: Human warrior portrait
+        metadata:
+          type: string
+          description: Extra data, as the text of a JSON object; its values are stored as text
+          example: '{"source":"manual"}'
+        visibility:
+          type: string
+          enum:
+            - public
+            - friends
+            - private
+          default: public
+          description: "Who sees the image. Only `public` is accepted for now: `friends` and `private` are reserved"
+        scope:
+          type: string
+          description: What the image belongs to, `<kind>:<id>`; only `strategic-game:<uuid>` for now (the chronicle of a campaign sends `category=chronicle` and `scope=strategic-game:<id>`). Another value is a 400 `invalid-image-scope`; an empty one is ignored. It cannot be changed later
+          example: strategic-game:0b7c1f9e-0000-4000-8000-000000000000
+      description: "The multipart form of an upload: the image file and its fields, each as a text part."
+      required:
+        - file
+        - category
+    UpdateImageDto:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+          description: "A new image file that replaces the stored one: PNG, JPEG or WebP, up to the upload limit"
+        category:
+          type: string
+          description: New category. The stored file stays where it is unless a new file is sent
+          enum:
+            - actions
+            - armor
+            - avatars
+            - backgrounds
+            - chronicle
+            - cultures
+            - doc
+            - generic
+            - icons
+            - items
+            - npcs
+            - photos
+            - professions
+            - races
+            - spells
+            - weapons
+            - user-data
+          example: avatars
+        altText:
+          type: string
+          description: Alternative text
+          example: Updated portrait
+        metadata:
+          type: string
+          description: Extra data, as the text of a JSON object, which replaces the stored one; its values are stored as text
+          example: '{"source":"manual"}'
+        version:
+          type: number
+          description: Version of the image the client read; when the stored one is different the answer is 409 `version-conflict`
+          example: 3
+        visibility:
+          type: string
+          enum:
+            - public
+            - friends
+            - private
+          default: public
+          description: "Who sees the image. Only `public` is accepted for now: `friends` and `private` are reserved"
+      description: "The multipart form of a change: the fields to change as text parts, and optionally a new file."
+    DeletedImagesDto:
+      type: object
+      properties:
+        deleted:
+          type: number
+          description: How many images were deleted
+          example: 3
+      description: Result of deleting the images of a scope.
+      required:
+        - deleted
+externalDocs:
+  description: Project documentation
+  url: https://github.com/labcabrera/rmu-api-media/tree/master/docs

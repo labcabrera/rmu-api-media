@@ -1,5 +1,6 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiSchema } from '@nestjs/swagger';
 
+@ApiSchema({ description: 'An error of the API.' })
 export class ErrorDto {
   @ApiProperty({ description: 'HTTP status code', example: 404 })
   statusCode: number;
@@ -9,7 +10,7 @@ export class ErrorDto {
 
   @ApiProperty({
     description:
-      'Stable error code for clients: not-found, forbidden, validation, bad-request, conflict, version-conflict, duplicate-key...',
+      'Stable error code for clients: not-found, forbidden, validation, bad-request, conflict, version-conflict, payload-too-large, invalid-search, invalid-image-scope, base-image-read-only...',
     example: 'not-found',
   })
   code: string;
@@ -21,9 +22,9 @@ export class ErrorDto {
   })
   message: string | string[];
 
-  @ApiProperty({ description: 'Timestamp', example: '2023-01-01T00:00:00Z' })
+  @ApiProperty({ description: 'When the error happened, ISO 8601 in UTC', example: '2026-01-01T00:00:00.000Z' })
   timestamp: string;
 
-  @ApiProperty({ description: 'Request path', example: '/v1/images/0b6c2a4e-6f1d-4e8a-9c3e-2f5d7a1b9c00' })
+  @ApiProperty({ description: 'Request path, without the query string', example: '/v1/images/0b6c2a4e-6f1d-4e8a-9c3e-2f5d7a1b9c00' })
   path: string;
 }
